@@ -1,19 +1,31 @@
 # neomidibox
 
-Bare-metal Rust firmware framework for the
+An experimental platform for MIDI signal processing: a bare-metal Rust
+firmware framework for the
 [MBHP_CORE_LPC17](https://www.ucapps.de/mbhp_core_lpc17.html) MIDIbox core
-(LPCXpresso LPC1769, Cortex-M3, 512K flash, 2 x 32K RAM), meant as a base for
-MIDI sequencing experiments.
+(LPCXpresso LPC1769, Cortex-M3, 512K flash, 2 x 32K RAM) with six OLED panels
+on J15 that form one 768 x 64 canvas.
 
-Current state: board bring-up. The firmware initialises six SSD1306 OLED
-panels on J15 as one 768 x 64 canvas and shows a test picture.
+The framework provides the groundwork (board support, time stamped MIDI
+input, MIDI parsing, the display strip, build/flash/debug tooling);
+applications are built on top of it as portable crates.
+
+## Applications
+
+| Application | What it does |
+|-------------|--------------|
+| [MIDI monitor](#midi-monitor) | Shows what is on a MIDI cable across all six panels: tempo and beat of the clock, the chord being played, a piano keyboard with a scrolling piano roll, and the messages as text. A handy debugging tool for everything else built here. |
+
+The firmware currently runs the MIDI monitor.
 
 ## Layout
 
 | Path                         | What                                                                 | Runs on |
 |------------------------------|----------------------------------------------------------------------|---------|
 | `crates/neomidibox-display`  | OLED strip driver: frame buffer, SSD1306/SH1106 protocol, `embedded-graphics` target. No hardware access, unit tested. | host + target |
-| `crates/neomidibox-bsp`      | Board support: hand-over from the bootloader, clocks, GPIO, J15 display bus, status LED, 1 kHz time base, fault signalling, `memory.x`. | target |
+| `crates/neomidibox-midi`     | MIDI 1.0 messages and byte stream parser. Unit tested.               | host + target |
+| `crates/neomidibox-analyzer` | The MIDI monitor application: clock/tempo, chords, piano roll, message list and their rendering. Unit tested, with a host preview. | host + target |
+| `crates/neomidibox-bsp`      | Board support: hand-over from the bootloader, clocks, GPIO, J15 display bus, MIDI IN (UART1), status LED, 1 kHz and 1 MHz time bases, fault signalling, `memory.x`. | target |
 | `firmware`                   | The application (`neomidibox` binary).                               | target |
 | `xtask`                      | Build and flash tooling.                                             | host |
 | `tools/`                     | Debug probe setup (udev rules, LPC-Link tool extraction and documentation). | host |
@@ -24,7 +36,7 @@ plain `cargo test`; only `neomidibox-bsp` touches registers.
 ## Commands
 
 ```sh
-cargo test            # host tests (display driver, flash tooling)
+cargo test            # host tests (display driver, MIDI, analyzer, flash tooling)
 cargo clippy --all-targets
 cargo fw              # cross-compile the firmware
 cargo fw-clippy       # lint the target-only crates
@@ -105,7 +117,8 @@ Power the core through its own USB socket. Supplied only by the LPC-Link,
 the six panels flicker and vary in brightness: the probe cannot deliver
 enough current for them.
 The bus is bit-banged (see `crates/neomidibox-bsp/src/j15.rs` for the timing
-constraints); a changed panel takes about 5 ms to refresh.
+constraints). The driver only transfers the 8 pixel high pages that really
+changed, so applications can redraw the whole canvas for every frame.
 
 If the picture is not right, adjust `Config` in `firmware/src/main.rs`:
 
@@ -114,6 +127,30 @@ If the picture is not right, adjust `Config` in `firmware/src/main.rs`:
 | Shifted 2 px sideways, garbage column at an edge | `controller: Controller::Sh1106` (common on 1.3" modules) |
 | Upside down                                     | `rotation: Rotation::Deg180`         |
 | Panels in the wrong order                       | `chip_selects: [..]`, left to right  |
+
+## MIDI monitor
+
+Lives in `crates/neomidibox-analyzer`.
+
+Connect a MIDI cable to **MIDI IN1** (J13 of the core module, received by
+UART1 on P2.1). All channels are shown together.
+
+| Panel | Shows |
+|-------|-------|
+| 1     | Tempo of the MIDI clock (averaged over one beat), transport state (`PLAY` / `STOP`, or `CLOCK` for a clock without start), the beat within a 4/4 bar, one box per channel that lights up on activity |
+| 2     | The chord formed by the held notes (inversions as slash chords, e.g. `C/E`) and the held notes. The last chord stays on display after the keys are released |
+| 3 - 5 | A keyboard with all 128 notes (3 px per key; lit = black keys, a block marks held keys) and above it a piano roll scrolling upwards, 40 ms per row, 2 s in total |
+| 6     | The last six messages: channel, kind (`On`, `Off`, `CC`, `Prg`, `Bnd`, `PAT`/`CAT` for poly/channel aftertouch, ...) and values. Clock and active sensing are left out; a moving controller updates its line instead of flooding the list |
+
+Received bytes are time stamped with 1 µs resolution in the UART interrupt,
+so the tempo reading does not depend on what the main loop is doing.
+
+To work on the layout without the hardware, render a scripted performance on
+the host:
+
+```sh
+cargo run -p neomidibox-analyzer --example preview -- target/preview.pgm
+```
 
 ## Status LED
 

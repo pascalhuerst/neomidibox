@@ -18,6 +18,8 @@ standalone = ["neomidibox-bsp/standalone"]
 [dependencies]
 neomidibox-bsp.workspace = true
 neomidibox-display.workspace = true
+neomidibox-midi.workspace = true
+neomidibox-analyzer.workspace = true
 cortex-m.workspace = true
 cortex-m-rt.workspace = true
 embedded-graphics.workspace = true

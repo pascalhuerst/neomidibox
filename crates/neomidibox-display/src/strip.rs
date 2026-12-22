@@ -7,7 +7,7 @@ use embedded_graphics_core::draw_target::DrawTarget;
 use embedded_graphics_core::geometry::{OriginDimensions, Size};
 use embedded_graphics_core::pixelcolor::BinaryColor;
 
-use crate::{FrameBuffer, PANEL_PAGES, PANEL_WIDTH, PanelBus, PanelMask};
+use crate::{FrameBuffer, PANEL_BYTES, PANEL_PAGES, PANEL_WIDTH, PanelBus, PanelMask};
 
 /// Display controller fitted on the OLED modules.
 ///
@@ -122,9 +122,18 @@ mod cmd {
 /// `N` OLED panels in a row, driven as one `N * 128` x `64` canvas.
 ///
 /// Draw with `embedded-graphics`, then call [`flush`](Self::flush).
+///
+/// The driver remembers what each panel currently shows, so a flush only
+/// transfers the pages (8 pixel high rows) whose contents really differ.
+/// Applications may therefore simply clear and redraw the whole canvas for
+/// every frame.
 pub struct OledStrip<B, const N: usize> {
     bus: B,
     frame: FrameBuffer<N>,
+    /// What the panels show, as far as `shown_known` says we know it.
+    shown: [[u8; PANEL_BYTES]; N],
+    /// Bit per panel: `shown` matches the display RAM of that panel.
+    shown_known: u8,
     config: Config<N>,
 }
 
@@ -134,6 +143,8 @@ impl<B: PanelBus, const N: usize> OledStrip<B, N> {
         Self {
             bus,
             frame: FrameBuffer::new(),
+            shown: [[0; PANEL_BYTES]; N],
+            shown_known: 0,
             config,
         }
     }
@@ -184,22 +195,31 @@ impl<B: PanelBus, const N: usize> OledStrip<B, N> {
         // Display RAM is random after power-up: push the frame buffer before
         // lighting the panels so they never show noise.
         self.frame.mark_all_dirty();
+        self.shown_known = 0;
         self.flush()?;
 
         self.bus.write_commands(all, &[cmd::DISPLAY_ON])
     }
 
-    /// Transfers every panel that was modified since the last flush.
+    /// Transfers every page that differs from what its panel shows.
     pub fn flush(&mut self) -> Result<(), B::Error> {
         let column = self.config.controller.column_offset();
         for panel in 0..N {
             if !self.frame.is_dirty(panel) {
                 continue;
             }
+            let known = self.shown_known & (1 << panel) != 0;
+            // If a transfer fails half way, the panel's contents are unknown.
+            self.shown_known &= !(1 << panel);
+
             let target = PanelMask::single(self.config.chip_selects[panel]);
             let (pages, _) = self.frame.panel(panel).as_chunks::<PANEL_WIDTH>();
+            let (shown_pages, _) = self.shown[panel].as_chunks_mut::<PANEL_WIDTH>();
             debug_assert_eq!(pages.len(), PANEL_PAGES);
-            for (page, data) in pages.iter().enumerate() {
+            for (page, (data, shown)) in pages.iter().zip(shown_pages).enumerate() {
+                if known && data == shown {
+                    continue;
+                }
                 self.bus.write_commands(
                     target,
                     &[
@@ -209,10 +229,19 @@ impl<B: PanelBus, const N: usize> OledStrip<B, N> {
                     ],
                 )?;
                 self.bus.write_data(target, data)?;
+                *shown = *data;
             }
+            self.shown_known |= 1 << panel;
             self.frame.mark_clean(panel);
         }
         Ok(())
+    }
+
+    /// Forces the next [`flush`](Self::flush) to transfer everything, e.g.
+    /// after the panels lost power.
+    pub fn invalidate(&mut self) {
+        self.shown_known = 0;
+        self.frame.mark_all_dirty();
     }
 
     /// Sets the contrast (brightness) of one panel, 0..=255.
@@ -346,7 +375,7 @@ mod tests {
     }
 
     #[test]
-    fn flush_only_transfers_modified_panels() {
+    fn flush_only_transfers_modified_pages() {
         let mut strip = initialised::<6>(Config::default());
 
         // One pixel on the fifth panel: column 7, row 9 -> page 1, bit 1.
@@ -356,9 +385,9 @@ mod tests {
         strip.flush().unwrap();
 
         let log = &strip.bus.0;
-        assert_eq!(log.len(), 8 * 2);
-        assert_eq!(log[2], Transfer::Commands(1 << 4, vec![0xB1, 0x00, 0x10]));
-        let Transfer::Data(mask, data) = &log[3] else {
+        assert_eq!(log.len(), 2);
+        assert_eq!(log[0], Transfer::Commands(1 << 4, vec![0xB1, 0x00, 0x10]));
+        let Transfer::Data(mask, data) = &log[1] else {
             panic!("expected page data");
         };
         assert_eq!(*mask, 1 << 4);
@@ -369,6 +398,30 @@ mod tests {
         strip.bus.0.clear();
         strip.flush().unwrap();
         assert!(strip.bus.0.is_empty(), "nothing changed, nothing sent");
+    }
+
+    #[test]
+    fn redrawing_the_same_picture_transfers_nothing() {
+        let mut strip = initialised::<2>(Config::default());
+        let draw = |strip: &mut OledStrip<MockBus, 2>| {
+            strip.clear(BinaryColor::Off).unwrap();
+            Rectangle::new(Point::new(100, 4), Size::new(60, 30))
+                .into_styled(PrimitiveStyle::with_stroke(BinaryColor::On, 1))
+                .draw(strip)
+                .unwrap();
+            strip.flush().unwrap();
+        };
+
+        draw(&mut strip);
+        assert!(!strip.bus.0.is_empty());
+        strip.bus.0.clear();
+
+        draw(&mut strip);
+        assert!(strip.bus.0.is_empty(), "clear + identical redraw is free");
+
+        strip.invalidate();
+        strip.flush().unwrap();
+        assert_eq!(strip.bus.0.len(), 2 * 8 * 2, "everything is sent again");
     }
 
     #[test]

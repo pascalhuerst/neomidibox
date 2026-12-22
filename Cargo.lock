@@ -136,6 +136,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash32"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
+dependencies = [
+ "byteorder",
+]
+
+[[package]]
+name = "heapless"
+version = "0.9.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
+]
+
+[[package]]
 name = "lpc176x5x-pac"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -175,12 +194,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d5439c4ad607c3c23abf66de8c8bf57ba8adcd1f129e699851a6e43935d339d"
 
 [[package]]
+name = "neomidibox-analyzer"
+version = "0.1.0"
+dependencies = [
+ "embedded-graphics",
+ "heapless",
+ "neomidibox-display",
+ "neomidibox-midi",
+]
+
+[[package]]
 name = "neomidibox-bsp"
 version = "0.1.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
+ "critical-section",
  "embedded-hal 1.0.0",
+ "heapless",
  "lpc176x5x-pac",
  "neomidibox-display",
 ]
@@ -200,9 +231,15 @@ dependencies = [
  "cortex-m",
  "cortex-m-rt",
  "embedded-graphics",
+ "neomidibox-analyzer",
  "neomidibox-bsp",
  "neomidibox-display",
+ "neomidibox-midi",
 ]
+
+[[package]]
+name = "neomidibox-midi"
+version = "0.1.0"
 
 [[package]]
 name = "num-traits"
@@ -263,6 +300,12 @@ name = "semver-parser"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "388a1df253eca08550bef6c72392cfe7c30914bf41df5269b68cbd6ff8f570a3"
+
+[[package]]
+name = "stable_deref_trait"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "syn"

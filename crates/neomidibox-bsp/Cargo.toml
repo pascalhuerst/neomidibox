@@ -16,6 +16,8 @@ cortex-m.workspace = true
 cortex-m-rt.workspace = true
 lpc176x5x-pac.workspace = true
 embedded-hal.workspace = true
+heapless.workspace = true
+critical-section.workspace = true
 
 [lints]
 workspace = true

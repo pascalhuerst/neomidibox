@@ -13,6 +13,7 @@ pub mod fatal;
 pub mod gpio;
 pub mod j15;
 pub mod led;
+pub mod midi_in;
 pub mod time;
 
 pub use lpc176x5x_pac as pac;
@@ -21,6 +22,7 @@ use clock::Clocks;
 use gpio::{Level, PinId, Pins};
 use j15::J15Oled;
 use led::Led;
+use midi_in::MidiIn;
 
 /// Pin assignment of the board (from the MBHP_CORE_LPC17 schematic).
 pub mod pins {
@@ -40,6 +42,8 @@ pub mod pins {
     pub const J15_E1: PinId = PinId::new(1, 29);
     /// J15B "E": clock of serial displays connected to J15B.
     pub const J15_E2: PinId = PinId::new(3, 25);
+    /// MIDI IN1 (J13, via the optocoupler): RXD of UART1.
+    pub const MIDI_IN1: PinId = PinId::new(2, 1);
     /// USB soft-connect (controls the D+ pull-up).
     pub const USB_CONNECT: PinId = PinId::new(2, 9);
 }
@@ -52,13 +56,16 @@ pub struct Board {
     pub led: Led,
     /// Bus to the OLED panels on J15.
     pub oled_bus: J15Oled,
+    /// Receiver of the MIDI IN1 socket.
+    pub midi_in: MidiIn,
 }
 
 impl Board {
     /// Initialises the board; returns `None` if called a second time.
     ///
-    /// On return the core runs at 120 MHz from the crystal, the 1 kHz system
-    /// tick ([`time`]) is running and interrupts are enabled.
+    /// On return the core runs at 120 MHz from the crystal, the time bases
+    /// ([`time`]) are running, MIDI is being received and interrupts are
+    /// enabled.
     pub fn take() -> Option<Self> {
         cortex_m::interrupt::disable();
 
@@ -75,7 +82,8 @@ impl Board {
         let led = Led::new(pins.output(pins::LED, Level::Low));
         let oled_bus = J15Oled::new(&mut pins, &clocks);
 
-        time::init(cp.SYST, &clocks);
+        time::init(cp.SYST, dp.timer0, &dp.syscon, &clocks);
+        let midi_in = MidiIn::new(dp.uart1, &dp.syscon, &mut pins, &clocks)?;
 
         // SAFETY: no critical section is active (they were disabled at the top
         // of this function, not inside one), and every interrupt source that
@@ -86,6 +94,7 @@ impl Board {
             clocks,
             led,
             oled_bus,
+            midi_in,
         })
     }
 }

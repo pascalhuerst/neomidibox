@@ -2,13 +2,20 @@
 resolver = "3"
 members = [
     "crates/neomidibox-display",
+    "crates/neomidibox-midi",
+    "crates/neomidibox-analyzer",
     "crates/neomidibox-bsp",
     "firmware",
     "xtask",
 ]
 # Plain `cargo build` / `cargo test` only touch what runs on the host.
 # The firmware is built with `cargo fw` or `cargo xtask build`.
-default-members = ["crates/neomidibox-display", "xtask"]
+default-members = [
+    "crates/neomidibox-display",
+    "crates/neomidibox-midi",
+    "crates/neomidibox-analyzer",
+    "xtask",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -17,6 +24,8 @@ publish = false
 
 [workspace.dependencies]
 neomidibox-display = { path = "crates/neomidibox-display" }
+neomidibox-midi = { path = "crates/neomidibox-midi" }
+neomidibox-analyzer = { path = "crates/neomidibox-analyzer" }
 neomidibox-bsp = { path = "crates/neomidibox-bsp" }
 
 cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
@@ -25,6 +34,8 @@ lpc176x5x-pac = { version = "0.1.1", features = ["rt", "critical-section"] }
 embedded-hal = "1.0"
 embedded-graphics = "0.8"
 embedded-graphics-core = "0.4"
+heapless = "0.9"
+critical-section = "1"
 
 [workspace.lints.rust]
 missing_docs = "warn"

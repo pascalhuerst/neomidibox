@@ -48,11 +48,23 @@ pub enum Level {
     High,
 }
 
-/// Pin function / pull resistor selection (PINSEL and PINMODE field values).
+/// Pull resistor selection (PINMODE field values).
 #[derive(Clone, Copy)]
-enum Pull {
+pub(crate) enum Pull {
     Up = 0b00,
     None = 0b10,
+}
+
+/// Pin function selection (PINSEL field values); what the alternate
+/// functions are depends on the pin, see UM10360 chapter 8.5.
+#[derive(Clone, Copy)]
+pub(crate) enum Function {
+    Gpio = 0b00,
+    #[allow(dead_code)]
+    Alternate1 = 0b01,
+    Alternate2 = 0b10,
+    #[allow(dead_code)]
+    Alternate3 = 0b11,
 }
 
 /// Owner of all port pins.
@@ -77,8 +89,8 @@ impl Pins {
         *claimed |= id.mask();
     }
 
-    /// Selects the GPIO function and the pull resistor of a pin.
-    fn configure(&mut self, id: PinId, pull: Pull) {
+    /// Selects the function and the pull resistor of a pin.
+    fn configure(&mut self, id: PinId, function: Function, pull: Pull) {
         let word = 2 * usize::from(id.port) + usize::from(id.pin / 16);
         let shift = 2 * (id.pin % 16);
         let base = pac::Pinconnect::PTR.cast::<u32>().cast_mut();
@@ -87,7 +99,9 @@ impl Pins {
         // 32 bit registers and `word` < 10 addresses an existing one.
         unsafe {
             let pinsel = base.add(PINSEL0 + word);
-            pinsel.write_volatile(pinsel.read_volatile() & !(0b11 << shift));
+            pinsel.write_volatile(
+                pinsel.read_volatile() & !(0b11 << shift) | ((function as u32) << shift),
+            );
             let pinmode = base.add(PINMODE0 + word);
             pinmode.write_volatile(
                 pinmode.read_volatile() & !(0b11 << shift) | ((pull as u32) << shift),
@@ -109,7 +123,7 @@ impl Pins {
         };
         // Level first, then direction: no glitch on the pin.
         output.set_level(initial);
-        self.configure(id, Pull::None);
+        self.configure(id, Function::Gpio, Pull::None);
         // SAFETY: only the direction bit of the pin claimed above changes.
         self.gpio
             .dir(port)
@@ -127,7 +141,16 @@ impl Pins {
         self.gpio
             .dir(usize::from(id.port))
             .modify(|r, w| unsafe { w.bits(r.bits() & !id.mask()) });
-        self.configure(id, Pull::Up);
+        self.configure(id, Function::Gpio, Pull::Up);
+    }
+
+    /// Hands a pin over to an on-chip peripheral.
+    ///
+    /// # Panics
+    /// If the pin was handed out before.
+    pub(crate) fn peripheral(&mut self, id: PinId, function: Function, pull: Pull) {
+        self.claim(id);
+        self.configure(id, function, pull);
     }
 }
 
