@@ -1,0 +1,8 @@
+/target
+
+# NXP's probe firmware and debug tools: licensed, not redistributable.
+# Recreate with tools/lpc-link/extract-nxp-tools.sh.
+/tools/lpc-link/nxp/
+/tools/lpc-link/nxp.extract.*/
+# Flash dumps contain third-party code (MIOS32 bootloader).
+/tools/lpc-link/backups/

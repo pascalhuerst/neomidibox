@@ -1,0 +1,7 @@
+# The workspace mixes host code (xtask, portable crates + their tests) and
+# target code (bsp, firmware), so no global `build.target` is set here.
+# Use the aliases instead:
+[alias]
+xtask = "run --quiet --package xtask --"
+fw = "build --package neomidibox-firmware --target thumbv7m-none-eabi --release"
+fw-clippy = "clippy --package neomidibox-firmware --package neomidibox-bsp --target thumbv7m-none-eabi --release -- -D warnings"

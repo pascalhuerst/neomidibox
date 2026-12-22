@@ -1,0 +1,15 @@
+# Access to the LPC-Link debug probe of the LPCXpresso board for the logged-in
+# user. Install with:
+#
+#   sudo cp tools/udev/60-lpc-link.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger
+#
+# (The file name must sort before 73-seat-late.rules for "uaccess" to work.)
+
+# LPC-Link after power-up: the LPC3154 boot ROM waiting for its firmware (DFU).
+SUBSYSTEM=="usb", ATTR{idVendor}=="0471", ATTR{idProduct}=="df55", TAG+="uaccess"
+
+# LPC-Link once NXP's probe firmware has been downloaded into it (NXP vendor
+# id; the probe is a HID device).
+SUBSYSTEM=="usb", ATTR{idVendor}=="1fc9", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="1fc9", TAG+="uaccess"

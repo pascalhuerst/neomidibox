@@ -1,0 +1,15 @@
+[package]
+name = "neomidibox-display"
+description = "Hardware independent driver for a row of SSD1306/SH1106 OLED panels sharing one serial bus"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+embedded-graphics-core.workspace = true
+
+[dev-dependencies]
+embedded-graphics.workspace = true
+
+[lints]
+workspace = true

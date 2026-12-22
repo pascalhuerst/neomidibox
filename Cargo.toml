@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/neomidibox-display",
+    "crates/neomidibox-bsp",
+    "firmware",
+    "xtask",
+]
+# Plain `cargo build` / `cargo test` only touch what runs on the host.
+# The firmware is built with `cargo fw` or `cargo xtask build`.
+default-members = ["crates/neomidibox-display", "xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+neomidibox-display = { path = "crates/neomidibox-display" }
+neomidibox-bsp = { path = "crates/neomidibox-bsp" }
+
+cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
+cortex-m-rt = { version = "0.7.5", features = ["device", "set-vtor", "set-sp"] }
+lpc176x5x-pac = { version = "0.1.1", features = ["rt", "critical-section"] }
+embedded-hal = "1.0"
+embedded-graphics = "0.8"
+embedded-graphics-core = "0.4"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+[profile.dev]
+opt-level = 1 # unoptimised bit-banging is painfully slow
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = true # symbols stay in the ELF, they are not flashed
+incremental = false
