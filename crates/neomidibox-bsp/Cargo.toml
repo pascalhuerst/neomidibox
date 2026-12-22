@@ -3,6 +3,7 @@ name = "neomidibox-bsp"
 description = "Board support for the MBHP_CORE_LPC17 module (LPCXpresso LPC1769)"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [features]

@@ -3,6 +3,7 @@ name = "neomidibox-analyzer"
 description = "MIDI monitor application: shows clock, chords, piano roll and event list of a MIDI stream"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [dependencies]

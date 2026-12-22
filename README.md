@@ -161,3 +161,17 @@ cargo run -p neomidibox-analyzer --example preview -- target/preview.pgm
 | Groups of 3 flashes        | HardFault                       |
 | Groups of 4 flashes        | Unexpected system exception     |
 | Fast even blinking         | Bootloader found no application |
+
+## Licence
+
+Copyright (C) 2026 Pascal Huerst
+
+neomidibox is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+
+The NXP debug probe files described in `tools/lpc-link/README.md` are not
+part of this repository and remain under NXP's own licence.
